@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>非正式心理档案</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+* {
+  box-sizing: border-box;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+}
+
+body {
+  margin: 0;
+  background: #0e0e11;
+  color: #e6e6eb;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+}
+
+#app {
+  width: 90%;
+  max-width: 520px;
+  background: #15151c;
+  padding: 28px;
+  border-radius: 16px;
+  box-shadow: 0 0 40px rgba(0,0,0,.55);
+}
+
+h1 {
+  font-size: 20px;
+  margin-bottom: 6px;
+}
+
+.desc {
+  font-size: 13px;
+  color: #9a9aaa;
+  margin-bottom: 22px;
+}
+
+.question {
+  font-size: 16px;
+  margin-bottom: 20px;
+  line-height: 1.6;
+}
+
+.options button {
+  width: 100%;
+  background: #1f1f2b;
+  color: #e6e6eb;
+  border: none;
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 12px;
+  cursor: pointer;
+  transition: .2s;
+  text-align: left;
+}
+
+.options button:hover {
+  background: #2b2b3d;
+}
+
+.small {
+  font-size: 12px;
+  color: #7c7c8a;
+  margin-top: 10px;
+  text-align: center;
+}
+
+.hidden {
+  display: none;
+}
+
+.fade {
+  animation: fade .4s ease;
+}
+
+@keyframes fade {
+  from {opacity:0; transform: translateY(10px);}
+  to {opacity:1; transform: translateY(0);}
+}
+
+.report {
+  font-size: 14px;
+  line-height: 1.9;
+}
+
+.tag {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #26263a;
+  font-size: 12px;
+  margin-right: 6px;
+  margin-bottom: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<div id="app" class="fade">
+  <h1>非正式心理档案</h1>
+  <div class="desc">基于行为推断 · 不具备医学意义</div>
+
+  <div id="questionBox">
+    <div class="question" id="questionText"></div>
+    <div class="options" id="options"></div>
+    <div class="small">请尽量根据第一反应作答</div>
+  </div>
+
+  <div id="analyzing" class="hidden report"></div>
+  <div id="resultBox" class="hidden report"></div>
+</div>
+
+<script>
+const questions = [
+  {
+    text: "你更害怕哪一种情况？",
+    options: [
+      { text: "被留下", score: { attach: 2 } },
+      { text: "被看穿", score: { control: 2 } },
+      { text: "失去选择权", score: { escape: 2 } }
+    ]
+  },
+  {
+    text: "当关系开始变得亲密时，你通常会？",
+    options: [
+      { text: "开始自我克制", score: { control: 1 } },
+      { text: "下意识后退", score: { escape: 1 } },
+      { text: "变得依赖", score: { attach: 1 } }
+    ]
+  },
+  {
+    text: "你会反复回看旧消息吗？",
+    options: [
+      { text: "会，经常", score: { attach: 2 } },
+      { text: "偶尔", score: { attach: 1 } },
+      { text: "不会", score: { escape: 1 } }
+    ]
+  },
+  {
+    text: "你更习惯隐藏哪种感受？",
+    options: [
+      { text: "脆弱", score: { control: 1 } },
+      { text: "需求", score: { escape: 1 } },
+      { text: "愤怒", score: { attach: 1 } }
+    ]
+  }
+];
+
+let state = {
+  attach: 0,
+  escape: 0,
+  control: 0,
+  hesitation: 0,
+  changes: 0,
+  timeSpent: 0
+};
+
+let current = 0;
+let startTime = Date.now();
+let questionStart = Date.now();
+
+const questionText = document.getElementById("questionText");
+const optionsBox = document.getElementById("options");
+const resultBox = document.getElementById("resultBox");
+const questionBox = document.getElementById("questionBox");
+const analyzing = document.getElementById("analyzing");
+
+function renderQuestion() {
+  questionStart = Date.now();
+  const q = questions[current];
+  questionText.textContent = q.text;
+  optionsBox.innerHTML = "";
+
+  q.options.forEach(opt => {
+    const btn = document.createElement("button");
+    btn.textContent = opt.text;
+
+    btn.onmouseenter = () => state.changes++;
+
+    btn.onclick = () => {
+      const spent = (Date.now() - questionStart) / 1000;
+      if (spent > 8) state.hesitation++;
+
+      Object.keys(opt.score).forEach(k => {
+        state[k] += opt.score[k];
+      });
+
+      next();
+    };
+    optionsBox.appendChild(btn);
+  });
+}
+
+function next() {
+  current++;
+  if (current < questions.length) {
+    renderQuestion();
+  } else {
+    startAnalyze();
+  }
+}
+
+function startAnalyze() {
+  state.timeSpent = Math.floor((Date.now() - startTime) / 1000);
+  questionBox.classList.add("hidden");
+  analyzing.classList.remove("hidden");
+
+  const lines = [
+    "正在分析你的作答方式…",
+    "检测犹豫与回避信号…",
+    "比对潜在依附模型…",
+    "生成非正式心理档案…"
+  ];
+
+  let i = 0;
+  analyzing.innerHTML = "";
+
+  const timer = setInterval(() => {
+    analyzing.innerHTML += `<p>${lines[i]}</p>`;
+    i++;
+    if (i === lines.length) {
+      clearInterval(timer);
+      setTimeout(showResult, 1200);
+    }
+  }, 1200);
+}
+
+function showResult() {
+  analyzing.classList.add("hidden");
+  resultBox.classList.remove("hidden");
+
+  const dominant = Object.entries(state)
+    .filter(([k]) => ["attach","escape","control"].includes(k))
+    .sort((a,b)=>b[1]-a[1])[0][0];
+
+  let core;
+  if (dominant === "attach") {
+    core = "你对关系有明显的情感投入倾向。你并不轻易依赖，但一旦开始，就很难真正抽离。";
+  } else if (dominant === "escape") {
+    core = "你习惯为自己预留退路。你并非冷漠，而是对失控高度敏感。";
+  } else {
+    core = "你在关系中保持强烈的自我监控。你更愿意掌控节奏，而不是暴露真实需求。";
+  }
+
+  const hesitateNote = state.hesitation > 1
+    ? "你在多次作答中出现明显停顿，这通常意味着你并不完全信任自己的第一反应。"
+    : "你的作答节奏相对果断，你更习惯在不确定中直接前进。";
+
+  const changeNote = state.changes > 5
+    ? "你在选择前反复游移。这种行为在关系中，往往表现为已经转身，却仍然回头确认。"
+    : "";
+
+  const timeNote = state.timeSpent > 30
+    ? "你在此页面停留的时间偏长，说明你对“被理解”这件事本身就抱有复杂态度。"
+    : "";
+
+  resultBox.innerHTML = `
+    <div class="tag">行为推断</div>
+    <div class="tag">非正式档案</div>
+
+    <p><strong>核心侧写：</strong><br>${core}</p>
+
+    <p><strong>行为补充：</strong><br>
+    ${hesitateNote}<br>
+    ${changeNote}<br>
+    ${timeNote}</p>
+
+    <p><strong>档案备注：</strong><br>
+    你并不缺乏情感，而是缺乏一个让你敢于停止自我保护的环境。</p>
+
+    <p style="opacity:.7;">
+    如果有人持续而稳定地回应你，你会比自己想象中走得更近。
+    </p>
+  `;
+}
+
+renderQuestion();
+</script>
+
+</body>
+</html>
